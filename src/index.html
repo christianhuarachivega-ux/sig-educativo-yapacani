@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIG Educativo — Villa Yapacaní | Sistemas de Información Geográfica</title>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Turf.js para análisis espacial -->
+  <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       VARIABLES Y PALETA DE ALTO CONTRASTE (WCAG AA OPTIMIZADO)
+       ========================================================================== */
+    :root {
+      --bg-dark: #070d18;
+      --bg-panel: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-hover: #27354f;
+      --border-color: #334155;
+      --border-accent: #38bdf8;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-dim: #94a3b8;
+      --color-fiscal: #1e88e5;
+      --color-convenio: #fb8c00;
+      --color-privado: #ab47bc;
+      --color-buffer-300: rgba(56, 189, 248, 0.25);
+      --color-buffer-500: rgba(16, 185, 129, 0.2);
+      --color-centroid: #facc15;
+
+      /* Escala tipográfica coherente en rem (base 16px) */
+      --font-title: 1.45rem;      /* 23.2px (Rango 22–24px) */
+      --font-section: 1.2rem;     /* 19.2px (Rango 18–20px) */
+      --font-school: 1.1rem;      /* 17.6px (Rango 17–18px) */
+      --font-body: 1.05rem;       /* 16.8px (Rango 16–18px) */
+      --font-desc: 0.92rem;       /* 14.7px (Rango 14–15px) */
+      --font-secondary: 0.88rem;  /* 14.1px (Rango >= 14px) */
+      --font-stat: 1.95rem;       /* 31.2px (Rango 28–32px) */
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       HEADER ACADÉMICO DEL SISTEMA — PROMINENTE Y LEGIBLE
+       ========================================================================== */
+    #header {
+      background: linear-gradient(135deg, #0f172a 0%, #070d18 100%);
+      border-bottom: 2px solid var(--border-accent);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+    }
+
+    #header .logo-box {
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
+      flex-shrink: 0;
+    }
+
+    #header .title-group h1 {
+      font-size: var(--font-title);
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      line-height: 1.25;
+    }
+
+    #header .title-group h2 {
+      font-size: var(--font-desc);
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+
+    #header .header-badges {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background: rgba(30, 58, 138, 0.45);
+      border: 1.5px solid var(--border-color);
+      border-radius: 14px;
+      padding: 6px 14px;
+      font-size: var(--font-secondary);
+      font-weight: 600;
+      color: #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .badge-counter {
+      background: #2563eb;
+      color: #ffffff;
+      border: 1.5px solid #60a5fa;
+      border-radius: 14px;
+      padding: 7px 16px;
+      font-size: var(--font-desc);
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      box-shadow: 0 0 14px rgba(37, 99, 235, 0.4);
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       ESTRUCTURA DE PANELES (TRES COLUMNAS AMPLIAS)
+       ========================================================================== */
+    #workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* --- SIDEBAR IZQUIERDO: CAPAS, FILTROS Y BÚSQUEDA --- */
+    #sidebar-left {
+      width: clamp(350px, 24vw, 400px);
+      background: var(--bg-panel);
+      border-right: 2px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex-shrink: 0;
+      z-index: 500;
+    }
+    #sidebar-left::-webkit-scrollbar { width: 8px; }
+    #sidebar-left::-webkit-scrollbar-track { background: var(--bg-dark); }
+    #sidebar-left::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    #sidebar-left::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .panel-block {
+      border-bottom: 1px solid var(--border-color);
+      padding: 14px 18px;
+      flex-shrink: 0;
+    }
+
+    .panel-block h3 {
+      font-size: var(--font-section);
+      font-weight: 800;
+      color: #93c5fd;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buscador grande y accesible */
+    #search-box {
+      width: 100%;
+      background: #070d18;
+      border: 2px solid var(--border-color);
+      border-radius: 10px;
+      padding: 11px 16px;
+      color: #ffffff;
+      font-size: var(--font-body);
+      font-weight: 600;
+      outline: none;
+      min-height: 48px;
+      transition: all 0.2s ease;
+    }
+    #search-box::placeholder {
+      color: #64748b;
+      font-weight: 400;
+    }
+    #search-box:focus {
+      border-color: #38bdf8;
+      background: #0b1526;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Botones de filtro grandes */
+    .filter-btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .filter-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 10px;
+      padding: 11px 16px;
+      color: #e2e8f0;
+      font-size: var(--font-body);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+      min-height: 48px;
+    }
+    .filter-btn:hover {
+      border-color: #38bdf8;
+      background: var(--bg-card-hover);
+      color: #ffffff;
+      transform: translateX(2px);
+    }
+    .filter-btn.active {
+      background: rgba(37, 99, 235, 0.28);
+      border-color: #38bdf8;
+      color: #ffffff;
+      font-weight: 800;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+    .filter-btn .dot-label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .color-dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+    }
+    .pill-counter {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      padding: 4px 12px;
+      font-size: var(--font-desc);
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .filter-btn.active .pill-counter {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    /* Capas temáticas como tarjetas interactivas */
+    .layer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      background: rgba(30, 41, 59, 0.6);
+      border: 1.5px solid var(--border-color);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s ease;
+      min-height: 48px;
+    }
+    .layer-item:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-accent);
+      transform: translateX(2px);
+    }
+    .layer-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #2563eb;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .layer-bullet {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .layer-label-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .layer-name {
+      font-size: var(--font-body);
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+    .layer-meta {
+      font-size: var(--font-desc);
+      font-weight: 500;
+      color: #94a3b8;
+    }
+
+    /* Lista interactiva de entidades */
+    #entities-container {
+      flex: 1 0 auto;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .entity-item {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .entity-item:hover {
+      border-color: #38bdf8;
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .entity-item.selected {
+      border-color: #38bdf8;
+      background: rgba(37, 99, 235, 0.25);
+      box-shadow: 0 0 0 2px #38bdf8;
+    }
+    .entity-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .entity-item-title {
+      font-size: var(--font-school);
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.3;
+    }
+    .entity-item-id {
+      font-size: var(--font-desc);
+      font-family: monospace;
+      font-weight: 800;
+      color: #93c5fd;
+      background: rgba(147, 197, 253, 0.15);
+      padding: 3px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .entity-item-street {
+      font-size: var(--font-desc);
+      font-weight: 500;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .entity-item-tag {
+      font-size: var(--font-secondary);
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-weight: 700;
+    }
+    .tag-fiscal { background: rgba(30, 136, 229, 0.25); color: #90caf9; border: 1px solid rgba(30, 136, 229, 0.5); }
+    .tag-convenio { background: rgba(251, 140, 0, 0.25); color: #ffcc80; border: 1px solid rgba(251, 140, 0, 0.5); }
+    .tag-privado { background: rgba(171, 71, 188, 0.25); color: #ce93d8; border: 1px solid rgba(171, 71, 188, 0.5); }
+
+    /* --- MAPA CENTRAL --- */
+    #map-viewport {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #map {
+      flex: 1;
+      background: #070d18;
+    }
+
+    /* Barra de estado geográfico inferior amplia */
+    #status-bar {
+      background: #070d18;
+      border-top: 2px solid var(--border-color);
+      padding: 10px 22px;
+      font-size: var(--font-desc);
+      font-weight: 500;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 400;
+      gap: 16px;
+    }
+    #status-bar span b {
+      color: #38bdf8;
+      font-weight: 700;
+      font-family: monospace;
+      font-size: var(--font-desc);
+    }
+
+    /* Notificación flotante de análisis */
+    #analysis-banner {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      border: 2px solid #38bdf8;
+      border-radius: 24px;
+      padding: 12px 28px;
+      font-size: var(--font-body);
+      font-weight: 700;
+      color: #ffffff;
+      z-index: 1000;
+      display: none;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* --- SIDEBAR DERECHO: DETALLES, TABLA Y ANÁLISIS --- */
+    #sidebar-right {
+      width: clamp(380px, 26vw, 440px);
+      background: var(--bg-panel);
+      border-left: 2px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+      z-index: 500;
+    }
+
+    .tab-header {
+      display: flex;
+      background: #090e17;
+      border-bottom: 2px solid var(--border-color);
+      flex-shrink: 0;
+      min-height: 54px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 14px 12px;
+      color: #94a3b8;
+      font-size: var(--font-body);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .tab-btn:hover { color: #f1f5f9; background: rgba(255, 255, 255, 0.03); }
+    .tab-btn.active {
+      border-bottom-color: #38bdf8;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .tab-pane {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 16px 18px;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .tab-pane.active { display: flex; }
+    .tab-pane::-webkit-scrollbar { width: 8px; }
+    .tab-pane::-webkit-scrollbar-track { background: var(--bg-dark); }
+    .tab-pane::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    .tab-pane::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Tarjetas de Información Amplias */
+    .card-info {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card-info h4 {
+      font-size: var(--font-section);
+      font-weight: 800;
+      color: #93c5fd;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+    .card-info .row-attr {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: var(--font-body);
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      line-height: 1.45;
+      gap: 10px;
+    }
+    .card-info .row-attr:last-child {
+      border-bottom: none;
+    }
+    .card-info .label-attr {
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: var(--font-desc);
+      flex-shrink: 0;
+      width: 140px;
+    }
+    .card-info .value-attr {
+      color: #f8fafc;
+      font-weight: 600;
+      text-align: right;
+      word-break: break-word;
+      font-size: var(--font-body);
+    }
+    .card-info .value-attr.coord {
+      font-family: monospace;
+      color: #34d399;
+      font-size: var(--font-desc);
+      font-weight: 700;
+    }
+
+    /* Cuadrícula de Estadísticas (Dashboard Visual Impactante) */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .stat-card {
+      padding: 14px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .stat-total {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.25) 0%, rgba(30, 58, 138, 0.25) 100%);
+      border-color: rgba(59, 130, 246, 0.5);
+    }
+    .stat-fiscal {
+      background: rgba(30, 136, 229, 0.15);
+      border-color: rgba(30, 136, 229, 0.4);
+    }
+    .stat-convenio {
+      background: rgba(251, 140, 0, 0.15);
+      border-color: rgba(251, 140, 0, 0.4);
+    }
+    .stat-privado {
+      background: rgba(171, 71, 188, 0.15);
+      border-color: rgba(171, 71, 188, 0.4);
+    }
+    .stat-num {
+      font-size: var(--font-stat);
+      font-weight: 900;
+      line-height: 1.1;
+    }
+    .stat-total .stat-num { color: #60a5fa; }
+    .stat-fiscal .stat-num { color: #90caf9; }
+    .stat-convenio .stat-num { color: #ffb74d; }
+    .stat-privado .stat-num { color: #e1bee7; }
+    .stat-label {
+      font-size: var(--font-secondary);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #e2e8f0;
+      margin-top: 4px;
+    }
+    .stat-sub {
+      font-size: var(--font-secondary);
+      font-weight: 600;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    /* Botones de Análisis Espacial Robustos */
+    .analysis-action-btn {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: #f8fafc;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: all 0.2s ease;
+      margin-bottom: 12px;
+      min-height: 62px;
+    }
+    .analysis-action-btn:hover {
+      background: #1e3a8a;
+      border-color: #38bdf8;
+      color: #ffffff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.4);
+    }
+    .analysis-action-btn.active {
+      background: rgba(37, 99, 235, 0.35);
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+    }
+    .btn-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+    .btn-text-group {
+      display: flex;
+      flex-direction: column;
+    }
+    .btn-title {
+      font-size: var(--font-school);
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.3;
+    }
+    .btn-desc {
+      font-size: var(--font-desc);
+      font-weight: 500;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+
+    .analysis-result-box {
+      background: #090f1d;
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: var(--font-body);
+      color: #f8fafc;
+      line-height: 1.55;
+      display: none;
+      margin-top: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+    .analysis-result-box.visible { display: block; }
+
+    /* Tabla de Atributos Grande y Clara */
+    table.table-gis {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--font-desc);
+    }
+    table.table-gis th {
+      background: #070d18;
+      color: #93c5fd;
+      padding: 12px 14px;
+      text-align: left;
+      font-weight: 800;
+      font-size: var(--font-desc);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--border-color);
+      position: sticky;
+      top: 0;
+    }
+    table.table-gis td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+    table.table-gis tr:hover td {
+      background: rgba(56, 189, 248, 0.12);
+      cursor: pointer;
+      color: #ffffff;
+    }
+    table.table-gis tr.selected td {
+      background: rgba(37, 99, 235, 0.3);
+      color: #38bdf8;
+      font-weight: 800;
+    }
+
+    /* Leyenda Cartográfica Espaciosa */
+    .legend-box {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .legend-box h4 {
+      font-size: var(--font-section);
+      font-weight: 800;
+      color: #93c5fd;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: var(--font-desc);
+      color: #f1f5f9;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .legend-row:last-child {
+      margin-bottom: 0;
+    }
+    .legend-symbol-circle {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      flex-shrink: 0;
+    }
+
+    /* Popups de Leaflet Amplios */
+    .leaflet-popup-content-wrapper {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+      border: 2px solid #38bdf8 !important;
+      border-radius: 14px !important;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7) !important;
+    }
+    .leaflet-popup-tip { background: #0f172a !important; }
+    .leaflet-popup-content { margin: 16px 18px !important; line-height: 1.55 !important; }
+    .popup-title {
+      font-size: var(--font-section);
+      font-weight: 800;
+      color: #38bdf8;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+    }
+    .popup-row { font-size: var(--font-body); margin-bottom: 6px; color: #e2e8f0; line-height: 1.4; }
+    .popup-row b { color: #94a3b8; font-weight: 700; }
+
+    /* Controles de Zoom y Tooltips de Leaflet Ampliados */
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5) !important;
+    }
+    .leaflet-control-zoom a {
+      width: 42px !important;
+      height: 42px !important;
+      line-height: 42px !important;
+      font-size: 22px !important;
+      background-color: #0f172a !important;
+      color: #38bdf8 !important;
+      border: 1.5px solid var(--border-color) !important;
+      border-radius: 8px !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #1e293b !important;
+      color: #ffffff !important;
+    }
+    .leaflet-tooltip {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+      border: 1.5px solid #38bdf8 !important;
+      border-radius: 8px !important;
+      font-size: var(--font-secondary) !important;
+      padding: 6px 12px !important;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
+    }
+
+    /* ==========================================================================
+       RESPONSIVIDAD (ESCRITORIO 1920, 1366x768 Y PROYECTORES 1280x720)
+       ========================================================================== */
+    @media (max-width: 1400px) {
+      #sidebar-left { width: 340px; }
+      #sidebar-right { width: 380px; }
+      #header { padding: 10px 18px; gap: 12px; }
+    }
+
+    @media (max-width: 1280px) {
+      #sidebar-left { width: 315px; }
+      #sidebar-right { width: 345px; }
+      #header .title-group h1 { font-size: 1.3rem; }
+      #header .title-group h2 { font-size: 0.88rem; }
+      .badge { padding: 4px 10px; font-size: 0.82rem; }
+      .badge-counter { padding: 5px 12px; font-size: 0.88rem; }
+      #status-bar { font-size: 0.85rem; padding: 8px 14px; gap: 10px; }
+    }
+
+    @media (max-height: 800px) {
+      .panel-block { padding: 10px 14px; }
+      .panel-block h3 { margin-bottom: 8px; }
+      .filter-btn { min-height: 42px; padding: 8px 12px; }
+      .layer-item { min-height: 42px; padding: 8px 10px; }
+      .analysis-action-btn { min-height: 54px; padding: 10px 12px; margin-bottom: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       ENCABEZADO ACADÉMICO DEL SISTEMA
+       ======================================================================== -->
+  <header id="header">
+    <div class="logo-box">🎓</div>
+    <div class="title-group">
+      <h1>SIG de Unidades Educativas de Villa Yapacaní</h1>
+      <h2>Sistema de Información Geográfica Urbano | Provincia Ichilo, Santa Cruz, Bolivia | WGS84 — EPSG:4326</h2>
+    </div>
+    <div class="header-badges">
+      <span class="badge">🌐 EPSG:4326 (WGS84)</span>
+      <span class="badge">📐 Leaflet 1.9.4 + Turf.js 6.5</span>
+      <span class="badge">✅ OpenStreetMap Oficial</span>
+      <span class="badge-counter" id="badge-total-count">8 Unidades Educativas</span>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       ÁREA DE TRABAJO (TRES COLUMNAS)
+       ======================================================================== -->
+  <div id="workspace">
+
+    <!-- COLUMNA IZQUIERDA: BÚSQUEDA, CAPAS Y LISTA -->
+    <aside id="sidebar-left">
+
+      <!-- Búsqueda en tiempo real -->
+      <div class="panel-block">
+        <h3>🔍 Búsqueda de Establecimiento</h3>
+        <input type="text" id="search-box" placeholder="Buscar por nombre o calle..." oninput="filterEntities()" />
+      </div>
+
+      <!-- Filtro por Dependencia Administrativa -->
+      <div class="panel-block">
+        <h3>🏛️ Dependencia Administrativa</h3>
+        <div class="filter-btn-group">
+          <button class="filter-btn active" data-filter="all" onclick="applyTypeFilter('all', this)">
+            <span class="dot-label">
+              <span class="color-dot" style="background:#93c5fd;"></span>
+              Todas las Unidades
+            </span>
+            <span class="pill-counter" id="pill-all">8</span>
+          </button>
+          <button class="filter-btn" data-filter="fiscal" onclick="applyTypeFilter('fiscal', this)">
+            <span class="dot-label">
+              <span class="color-dot" style="background:var(--color-fiscal);"></span>
+              Fiscales (Públicas)
+            </span>
+            <span class="pill-counter" id="pill-fiscal">5</span>
+          </button>
+          <button class="filter-btn" data-filter="convenio" onclick="applyTypeFilter('convenio', this)">
+            <span class="dot-label">
+              <span class="color-dot" style="background:var(--color-convenio);"></span>
+              De Convenio
+            </span>
+            <span class="pill-counter" id="pill-convenio">2</span>
+          </button>
+          <button class="filter-btn" data-filter="privado" onclick="applyTypeFilter('privado', this)">
+            <span class="dot-label">
+              <span class="color-dot" style="background:var(--color-privado);"></span>
+              Privadas
+            </span>
+            <span class="pill-counter" id="pill-privado">1</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Control Independiente de Capas Temáticas -->
+      <div class="panel-block">
+        <h3>🗂️ Control de Capas Temáticas</h3>
+        <div class="layer-list">
+          <label class="layer-item">
+            <input type="checkbox" id="chk-layer-fiscal" checked onchange="toggleLayerGroup('fiscal', this.checked)">
+            <span class="layer-bullet" style="background:var(--color-fiscal);"></span>
+            <div class="layer-label-group">
+              <span class="layer-name">U.E. Fiscales</span>
+              <span class="layer-meta">5 colegios públicos</span>
+            </div>
+          </label>
+          <label class="layer-item">
+            <input type="checkbox" id="chk-layer-convenio" checked onchange="toggleLayerGroup('convenio', this.checked)">
+            <span class="layer-bullet" style="background:var(--color-convenio);"></span>
+            <div class="layer-label-group">
+              <span class="layer-name">U.E. de Convenio</span>
+              <span class="layer-meta">2 colegios comunitarios</span>
+            </div>
+          </label>
+          <label class="layer-item">
+            <input type="checkbox" id="chk-layer-privado" checked onchange="toggleLayerGroup('privado', this.checked)">
+            <span class="layer-bullet" style="background:var(--color-privado);"></span>
+            <div class="layer-label-group">
+              <span class="layer-name">U.E. Privadas</span>
+              <span class="layer-meta">1 colegio particular</span>
+            </div>
+          </label>
+          <label class="layer-item">
+            <input type="checkbox" id="chk-layer-buffer300" onchange="toggleBufferLayer(300, this.checked)">
+            <span class="layer-bullet" style="background:rgba(56, 189, 248, 0.5); border:2px solid #38bdf8;"></span>
+            <div class="layer-label-group">
+              <span class="layer-name">Radio de Influencia (300 m)</span>
+              <span class="layer-meta">Buffer teórico (~4 min a 4,8 km/h)</span>
+            </div>
+          </label>
+          <label class="layer-item">
+            <input type="checkbox" id="chk-layer-buffer500" onchange="toggleBufferLayer(500, this.checked)">
+            <span class="layer-bullet" style="background:rgba(16, 185, 129, 0.4); border:2px solid #10b981;"></span>
+            <div class="layer-label-group">
+              <span class="layer-name">Radio de Influencia (500 m)</span>
+              <span class="layer-meta">Buffer teórico (~7 min a 4,8 km/h)</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Lista de Colegios -->
+      <div id="entities-container">
+        <!-- Generado dinámicamente con JS -->
+      </div>
+    </aside>
+
+    <!-- COLUMNA CENTRAL: MAPA INTERACTIVO -->
+    <main id="map-viewport">
+      <div id="map"></div>
+      <div id="analysis-banner">🔄 Ejecutando operación de análisis espacial...</div>
+
+      <!-- Barra de estado inferior con coordenadas en tiempo real -->
+      <footer id="status-bar">
+        <span>📍 Cursor WGS84: Lat <b id="bar-lat">-17.4060</b> | Lon <b id="bar-lon">-63.8825</b></span>
+        <span>Escala / Zoom: <b id="bar-zoom">15</b></span>
+        <span>Delimitación: <b>Mancha Urbana Villa Yapacaní (Ichilo, Bolivia)</b></span>
+        <span>Cartografía Base: <b>OpenStreetMap</b> | Red vial y nomenclatura consultadas en OSM</span>
+      </footer>
+    </main>
+
+    <!-- COLUMNA DERECHA: INSPECTOR, TABLA Y HERRAMIENTAS ESPACIALES -->
+    <aside id="sidebar-right">
+
+      <!-- Pestañas -->
+      <nav class="tab-header">
+        <button class="tab-btn active" onclick="switchRightTab('tab-inspector')">📋 Ficha</button>
+        <button class="tab-btn" onclick="switchRightTab('tab-analysis')">⚡ Análisis</button>
+        <button class="tab-btn" onclick="switchRightTab('tab-table')">📊 Atributos</button>
+      </nav>
+
+      <!-- PESTAÑA 1: INSPECTOR DE DETALLES -->
+      <div class="tab-pane active" id="tab-inspector">
+        <div id="inspector-content">
+          <div style="text-align:center; padding:30px 15px; color:#475569;">
+            <div style="font-size:44px; margin-bottom:12px;">🏫</div>
+            <p style="font-size:15px; line-height:1.6;">Selecciona una Unidad Educativa en el mapa o en la lista lateral para inspeccionar sus atributos geográficos y técnicos.</p>
+          </div>
+        </div>
+
+        <!-- Resumen del Equipamiento Urbano (Dashboard Estadístico de Alto Impacto) -->
+        <div class="card-info">
+          <h4>📊 Indicadores del Equipamiento Urbano</h4>
+          <div class="stats-grid">
+            <div class="stat-card stat-total">
+              <div class="stat-num">8</div>
+              <div class="stat-label">Total Escuelas</div>
+              <div class="stat-sub">100% en OSM</div>
+            </div>
+            <div class="stat-card stat-fiscal">
+              <div class="stat-num">5</div>
+              <div class="stat-label">Fiscales</div>
+              <div class="stat-sub">62.5% Pública</div>
+            </div>
+            <div class="stat-card stat-convenio">
+              <div class="stat-num">2</div>
+              <div class="stat-label">Convenio</div>
+              <div class="stat-sub">25.0% Iglesia</div>
+            </div>
+            <div class="stat-card stat-privado">
+              <div class="stat-num">1</div>
+              <div class="stat-label">Privada</div>
+              <div class="stat-sub">12.5% Particular</div>
+            </div>
+          </div>
+          <div style="margin-top:12px; padding:10px 14px; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.35); border-radius:8px; font-size:14px; color:#6ee7b7; display:flex; align-items:center; gap:10px;">
+            <span style="font-size:16px;">✅</span>
+            <span><b>Trazabilidad Completa:</b> 8 de 8 nodos verificados en OpenStreetMap</span>
+          </div>
+        </div>
+
+        <!-- Leyenda Cartográfica Espaciosa -->
+        <div class="legend-box">
+          <h4>🗺️ Leyenda Cartográfica</h4>
+          <div class="legend-row">
+            <span class="legend-symbol-circle" style="background:var(--color-fiscal);"></span>
+            <div style="flex:1;">
+              <div style="font-weight:700; color:#f1f5f9;">U.E. Fiscal (Pública Estatal)</div>
+              <div style="font-size:14px; color:#94a3b8;">5 establecimientos en mancha urbana</div>
+            </div>
+          </div>
+          <div class="legend-row">
+            <span class="legend-symbol-circle" style="background:var(--color-convenio);"></span>
+            <div style="flex:1;">
+              <div style="font-weight:700; color:#f1f5f9;">U.E. de Convenio (Iglesia / Estado)</div>
+              <div style="font-size:14px; color:#94a3b8;">2 establecimientos comunitarios</div>
+            </div>
+          </div>
+          <div class="legend-row">
+            <span class="legend-symbol-circle" style="background:var(--color-privado);"></span>
+            <div style="flex:1;">
+              <div style="font-weight:700; color:#f1f5f9;">U.E. Privada (Particular)</div>
+              <div style="font-size:14px; color:#94a3b8;">1 establecimiento confesional</div>
+            </div>
+          </div>
+          <div class="legend-row">
+            <span style="width:18px; height:18px; border:2.5px dashed #38bdf8; border-radius:50%; display:inline-block; flex-shrink:0;"></span>
+            <div style="flex:1;">
+              <div style="font-weight:700; color:#93c5fd;">Radio de Influencia (300 m)</div>
+              <div style="font-size:14px; color:#94a3b8;">Área teórica (~4 min a 4,8 km/h)</div>
+            </div>
+          </div>
+          <div class="legend-row">
+            <span style="width:18px; height:18px; border:2.5px dashed #10b981; border-radius:50%; display:inline-block; flex-shrink:0;"></span>
+            <div style="flex:1;">
+              <div style="font-weight:700; color:#6ee7b7;">Radio de Influencia (500 m)</div>
+              <div style="font-size:14px; color:#94a3b8;">Área teórica (~7 min a 4,8 km/h)</div>
+            </div>
+          </div>
+          <div class="legend-row">
+            <span style="width:18px; height:18px; background:var(--color-centroid); border-radius:50%; display:inline-block; flex-shrink:0; box-shadow:0 0 8px rgba(250,204,21,0.5);"></span>
+            <div style="flex:1;">
+              <div style="font-weight:700; color:#fde047;">Centroide Geográfico Medio</div>
+              <div style="font-size:14px; color:#94a3b8;">Promedio aritmético del conjunto</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 2: CAJA DE HERRAMIENTAS DE ANÁLISIS ESPACIAL -->
+      <div class="tab-pane" id="tab-analysis">
+        <div style="background:rgba(30, 41, 59, 0.6); padding:12px 16px; border-radius:10px; border:1px solid #334155; margin-bottom:12px;">
+          <p style="font-size:15px; color:#cbd5e1; line-height:1.5; margin:0;">
+            ⚡ <b>Geoprocesamiento con Turf.js:</b> Cálculos espaciales en tiempo real sobre coordenadas WGS84 (aproximación esférica):
+          </p>
+        </div>
+
+        <!-- Análisis 1: Punto Más Cercano -->
+        <button class="analysis-action-btn" id="btn-nearest" onclick="runNearestAnalysis()">
+          <span class="btn-icon">📍</span>
+          <div class="btn-text-group">
+            <span class="btn-title">Escuela Más Cercana al Centro</span>
+            <span class="btn-desc">Calcula distancia al centro de la vista actual</span>
+          </div>
+        </button>
+
+        <!-- Análisis 2: Medición interactiva por clic -->
+        <button class="analysis-action-btn" id="btn-click-measure" onclick="toggleClickMeasurement()">
+          <span class="btn-icon">🎯</span>
+          <div class="btn-text-group">
+            <span class="btn-title">Medir desde un Clic en el Mapa</span>
+            <span class="btn-desc">Haz un clic para medir al colegio más cercano</span>
+          </div>
+        </button>
+
+        <!-- Análisis 3: Buffers de Cobertura -->
+        <button class="analysis-action-btn" id="btn-buffers-toggle" onclick="runBufferAnalysis()">
+          <span class="btn-icon">🔵</span>
+          <div class="btn-text-group">
+            <span class="btn-title">Áreas de Influencia (300 m / 500 m)</span>
+            <span class="btn-desc">Genera círculos radiales de proximidad teórica</span>
+          </div>
+        </button>
+
+        <!-- Análisis 4: Matriz de Distancias -->
+        <button class="analysis-action-btn" id="btn-distances" onclick="runDistanceMatrix()">
+          <span class="btn-icon">📏</span>
+          <div class="btn-text-group">
+            <span class="btn-title">Matriz de Distancias en Línea Recta</span>
+            <span class="btn-desc">Mide distancias desde U.E. Martín Cárdenas</span>
+          </div>
+        </button>
+
+        <!-- Análisis 5: Distribución Espacial y Centroide -->
+        <button class="analysis-action-btn" id="btn-distribution" onclick="runSpatialDistribution()">
+          <span class="btn-icon">⭐</span>
+          <div class="btn-text-group">
+            <span class="btn-title">Centroide y Bounding Box (BBOX)</span>
+            <span class="btn-desc">Calcula centro medio y envolvente espacial</span>
+          </div>
+        </button>
+
+        <!-- Caja de Resultados de Análisis -->
+        <div class="analysis-result-box" id="analysis-results"></div>
+      </div>
+
+      <!-- PESTAÑA 3: TABLA DE ATRIBUTOS GEOGRÁFICOS -->
+      <div class="tab-pane" id="tab-table">
+        <div style="margin-bottom:10px; font-size:14px; color:#94a3b8; font-weight:500;">
+          Haz clic en cualquier fila para centrar y resaltar la unidad educativa en el mapa:
+        </div>
+        <table class="table-gis">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nombre</th>
+              <th>Tipo</th>
+              <th>Calle</th>
+              <th>OSM Node</th>
+            </tr>
+          </thead>
+          <tbody id="table-gis-body">
+            <!-- Filas dinámicas -->
+          </tbody>
+        </table>
+      </div>
+
+    </aside>
+
+  </div>
+
+  <!-- ========================================================================
+       LÓGICA DEL SISTEMA DE INFORMACIÓN GEOGRÁFICA (JAVASCRIPT)
+       ======================================================================== -->
+  <script>
+    // DATASET ACADÉMICO DE TRABAJO — EQUIPAMIENTO EDUCATIVO URBANO DE VILLA YAPACANÍ (WGS84 EPSG:4326)
+    // Datos cartográficos recopilados de OpenStreetMap y estructurados para este proyecto académico (no homologado estatalmente)
+    // 100% verificado en OpenStreetMap con OSM Node IDs reales
+    const SCHOOLS_GEOJSON = {
+    "type": "FeatureCollection",
+    "metadata": {
+        "titulo": "Sistema de Información Geográfica de Unidades Educativas de Villa Yapacaní",
+        "tematica": "Equipamiento Educativo Urbano",
+        "municipio": "Yapacaní",
+        "provincia": "Ichilo",
+        "departamento": "Santa Cruz",
+        "pais": "Bolivia",
+        "area_estudio": "Área Urbana de Villa Yapacaní",
+        "sistema_referencia": "WGS84 (World Geodetic System 1984)",
+        "codigo_epsg": "EPSG:4326",
+        "tipo_coordenadas": "Geográficas (Latitud, Longitud en Grados Decimales)",
+        "resolucion_almacenamiento": "Coordenadas geográficas WGS84 (EPSG:4326), almacenadas con siete decimales. La cantidad de decimales representa resolución de almacenamiento, no garantiza exactitud posicional submétrica",
+        "fuente_cartografica": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+        "fecha_verificacion": "2026-11-10",
+        "total_registros": 8,
+        "centroide_medio": {
+            "latitud": -17.4059882,
+            "longitud": -63.8827349
+        },
+        "criterio_calidad": "8 nodos con OSM Node ID individual comprobados en OpenStreetMap dentro del área urbana de Villa Yapacaní. Se diferencian los atributos espaciales confirmados en OSM de los atributos pedagógicos y administrativos provisionales sujetos a corroboración distrital."
+    },
+    "features": [
+        {
+            "type": "Feature",
+            "id": "EDU-001",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8845063,
+                    -17.4066276
+                ]
+            },
+            "properties": {
+                "id": "EDU-001",
+                "nombre": "U.E. Martín Cárdenas",
+                "nombre_osm": "U.E. Martin Cardenas",
+                "tipo_administracion": "fiscal",
+                "estado_dependencia": "Provisional (atribuido según denominación local, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa Fiscal",
+                "niveles": "Primaria / Secundaria",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Mañana y Tarde",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Calle Héroes del Chaco",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio Centro",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.4066276,
+                "longitud": -63.8845063,
+                "osm_tipo": "node",
+                "osm_id": 4376828403,
+                "fuente_verificacion": "OpenStreetMap Node 4376828403 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Nodo registrado en OpenStreetMap sobre Calle Héroes del Chaco. Dista 67,1 metros en línea recta de la coordenada del nodo EDU-003. La relación predial o física exacta entre ambos requiere relevamiento de campo."
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "EDU-002",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8820375,
+                    -17.412931
+                ]
+            },
+            "properties": {
+                "id": "EDU-002",
+                "nombre": "Colegio Simón Bolívar I",
+                "nombre_osm": "Colegio Simon Bolivar I",
+                "tipo_administracion": "fiscal",
+                "estado_dependencia": "Provisional (atribuido según denominación local, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa Fiscal",
+                "niveles": "Secundaria",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Tarde",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Avenida Circunvalación",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio San José / Sur",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.412931,
+                "longitud": -63.8820375,
+                "osm_tipo": "node",
+                "osm_id": 12817910267,
+                "fuente_verificacion": "OpenStreetMap Node 12817910267 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Nodo registrado en OpenStreetMap sobre Avenida Circunvalación en el sector sur. En OSM figura con el sufijo 'I'. Su relación institucional o administrativa con el nodo EDU-003 (en Calle Suipacha) se mantiene como hipótesis provisional sin corroboración oficial."
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "EDU-003",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8843468,
+                    -17.4060437
+                ]
+            },
+            "properties": {
+                "id": "EDU-003",
+                "nombre": "U.E. Simón Bolívar",
+                "nombre_osm": "U.E. Simon Bolivar",
+                "tipo_administracion": "fiscal",
+                "estado_dependencia": "Provisional (atribuido según denominación local, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa Fiscal",
+                "niveles": "Primaria",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Mañana",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Calle Suipacha",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio Centro",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.4060437,
+                "longitud": -63.8843468,
+                "osm_tipo": "node",
+                "osm_id": 4376827457,
+                "fuente_verificacion": "OpenStreetMap Node 4376827457 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Nodo registrado en OpenStreetMap como 'U.E. Simon Bolivar' sobre Calle Suipacha. Dista exactamente 67,1 metros en línea recta de la U.E. Martín Cárdenas (EDU-001). No se asume que compartan edificio ni turnos sin verificación documental."
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "EDU-004",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8813011,
+                    -17.3999602
+                ]
+            },
+            "properties": {
+                "id": "EDU-004",
+                "nombre": "U.E. César Banzer Aliaga",
+                "nombre_osm": "UE Cesar Banzer Aliaga",
+                "tipo_administracion": "fiscal",
+                "estado_dependencia": "Provisional (atribuido según denominación local, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa Fiscal",
+                "niveles": "Primaria / Secundaria",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Mañana y Tarde",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Calle Salamanca",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio Centro Norte",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.3999602,
+                "longitud": -63.8813011,
+                "osm_tipo": "node",
+                "osm_id": 4376827455,
+                "fuente_verificacion": "OpenStreetMap Node 4376827455 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Nodo registrado en OpenStreetMap sobre Calle Salamanca en el sector norte del casco urbano central. Extremo norte del equipamiento educativo analizado."
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "EDU-005",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8864185,
+                    -17.4101666
+                ]
+            },
+            "properties": {
+                "id": "EDU-005",
+                "nombre": "U.E. Cristo Rey y CEA Yapacaní",
+                "nombre_osm": "U.E CRISTO REY Y CEA YAPACANI",
+                "tipo_administracion": "convenio",
+                "estado_dependencia": "Provisional (atribuido según denominación local, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa de Convenio",
+                "niveles": "Primaria / Secundaria / Alternativa (CEA)",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Mañana, Tarde y Noche",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Calle Jordán",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio San Francisco",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.4101666,
+                "longitud": -63.8864185,
+                "osm_tipo": "node",
+                "osm_id": 12817910247,
+                "fuente_verificacion": "OpenStreetMap Node 12817910247 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Nodo registrado en OpenStreetMap sobre Calle Jordán con la denominación conjunta 'U.E CRISTO REY Y CEA YAPACANI'. Representa un único nodo cartográfico que agrupa ambas actividades educativas en la fuente de origen."
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "EDU-006",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8856066,
+                    -17.4050986
+                ]
+            },
+            "properties": {
+                "id": "EDU-006",
+                "nombre": "Colegio Adventista",
+                "nombre_osm": "Colegio Adventista",
+                "tipo_administracion": "privado",
+                "estado_dependencia": "Provisional (atribuido según orientación eclesial, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa Privada",
+                "niveles": "Inicial / Primaria / Secundaria",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Mañana",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Calle Franz Tamayo",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio Centro",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.4050986,
+                "longitud": -63.8856066,
+                "osm_tipo": "node",
+                "osm_id": 12817910201,
+                "fuente_verificacion": "OpenStreetMap Node 12817910201 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Registrado en OpenStreetMap textualmente como 'Colegio Adventista' sobre Calle Franz Tamayo. Se documenta la existencia cartográfica del nodo sin añadir sufijos no comprobados en OSM."
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "EDU-007",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8813082,
+                    -17.4015653
+                ]
+            },
+            "properties": {
+                "id": "EDU-007",
+                "nombre": "U.E. Colegio Jesús Nazareno",
+                "nombre_osm": "U.E. Colegio Jesus Nazareno",
+                "tipo_administracion": "convenio",
+                "estado_dependencia": "Provisional (atribuido según orientación eclesial, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa de Convenio",
+                "niveles": "Primaria / Secundaria",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Mañana y Tarde",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Calle Libertad",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio Centro",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.4015653,
+                "longitud": -63.8813082,
+                "osm_tipo": "node",
+                "osm_id": 4376827454,
+                "fuente_verificacion": "OpenStreetMap Node 4376827454 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Nodo registrado en OpenStreetMap sobre Calle Libertad en las inmediaciones del centro cívico."
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "EDU-008",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -63.8763545,
+                    -17.4055125
+                ]
+            },
+            "properties": {
+                "id": "EDU-008",
+                "nombre": "U.E. 25 de Mayo",
+                "nombre_osm": "U.E. 25 de Mayo",
+                "tipo_administracion": "fiscal",
+                "estado_dependencia": "Provisional (atribuido según denominación local, pendiente de corroboración RUE)",
+                "categoria": "Unidad Educativa Fiscal",
+                "niveles": "Primaria / Secundaria",
+                "estado_niveles": "Provisional (sujeto a verificación distrital)",
+                "turnos": "Mañana y Tarde",
+                "estado_turnos": "Provisional (sujeto a verificación distrital)",
+                "direccion": "Calle Villarroel",
+                "fuente_direccion": "Red vial y nomenclatura de calles consultadas en OpenStreetMap",
+                "barrio_zona": "Barrio Centro Este",
+                "municipio": "Villa Yapacaní",
+                "provincia": "Ichilo",
+                "departamento": "Santa Cruz",
+                "latitud": -17.4055125,
+                "longitud": -63.8763545,
+                "osm_tipo": "node",
+                "osm_id": 4376827456,
+                "fuente_verificacion": "OpenStreetMap Node 4376827456 / Nominatim API",
+                "fecha_verificacion": "2026-11-10",
+                "estado_verificacion": "VERIFICADO_EN_OSM",
+                "resolucion_coordenadas": "7 decimales (resolución de almacenamiento WGS84)",
+                "observaciones": "Nodo registrado en OpenStreetMap sobre Calle Villarroel en el sector este del casco urbano central. Extremo oriental del equipamiento analizado."
+            }
+        }
+    ]
+};
+
+    // ========================================================================
+    // VALIDACIÓN Y GESTIÓN CENTRALIZADA DEL ATRIBUTO ADMINISTRATIVO CANÓNICO
+    // ========================================================================
+    const VALID_ADMIN_TYPES = ['fiscal', 'convenio', 'privado'];
+
+    function getEntityAdminType(properties) {
+      if (!properties || typeof properties !== 'object') {
+        console.error('Propiedades inválidas o ausentes en entidad geográfica:', properties);
+        return null;
+      }
+      // Lectura canónica de tipo_administracion (compatibilidad defensiva con tipo)
+      const rawType = properties.tipo_administracion || properties.tipo;
+      if (!rawType || typeof rawType !== 'string') {
+        console.error(`Entidad [${properties.id || 'DESCONOCIDA'}]: atributo administrativo ausente o no textual:`, rawType);
+        return null;
+      }
+      const normalized = rawType.trim().toLowerCase();
+      if (!VALID_ADMIN_TYPES.includes(normalized)) {
+        console.error(`Entidad [${properties.id || 'DESCONOCIDA'}]: tipo administrativo desconocido "${rawType}". Valores permitidos: ${VALID_ADMIN_TYPES.join(', ')}`);
+        return null;
+      }
+      return normalized;
+    }
+
+    // CONFIGURACIÓN DE SIMBOLOGÍA CARTOGRÁFICA
+    const TYPE_SYMBOLS = {
+      fiscal:   { color: '#1e88e5', icon: '🏫', label: 'Fiscal (Pública)', radius: 10 },
+      convenio: { color: '#fb8c00', icon: '🎓', label: 'De Convenio',     radius: 10 },
+      privado:  { color: '#ab47bc', icon: '📖', label: 'Privada',         radius: 10 }
+    };
+
+    // VARIABLES DE ESTADO
+    let map;
+    let markersLayerGroup = {};
+    let buffers300Group = L.layerGroup();
+    let buffers500Group = L.layerGroup();
+    let analysisLayerGroup = L.layerGroup();
+    let selectedEntityId = null;
+    let activeTypeFilter = 'all';
+    let clickMeasureMode = false;
+
+    // INICIALIZACIÓN AL CARGAR LA PÁGINA
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      renderEntitiesList();
+      renderAttributeTable();
+      setupEventListeners();
+    });
+
+    // 1. INICIALIZAR MAPA LEAFLET
+    function initMap() {
+      // Coordenadas centrales de la mancha urbana de Villa Yapacaní
+      const yapacaniCenter = [-17.4060, -63.8825];
+
+      map = L.map('map', {
+        center: yapacaniCenter,
+        zoom: 15,
+        zoomControl: true,
+        attributionControl: true
+      });
+
+      // Capa Base OpenStreetMap
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Villa Yapacaní SIG'
+      }).addTo(map);
+
+      // Grupos de capas temáticas
+      markersLayerGroup['fiscal'] = L.layerGroup().addTo(map);
+      markersLayerGroup['convenio'] = L.layerGroup().addTo(map);
+      markersLayerGroup['privado'] = L.layerGroup().addTo(map);
+      analysisLayerGroup.addTo(map);
+
+      // Cargar marcadores de escuelas
+      loadMarkers();
+
+      // Eventos de movimiento del mouse sobre el mapa
+      map.on('mousemove', (e) => {
+        document.getElementById('bar-lat').textContent = e.latlng.lat.toFixed(5);
+        document.getElementById('bar-lon').textContent = e.latlng.lng.toFixed(5);
+      });
+
+      map.on('zoomend', () => {
+        document.getElementById('bar-zoom').textContent = map.getZoom();
+      });
+
+      // Evento de clic en el mapa para medición interactiva
+      map.on('click', (e) => {
+        if (clickMeasureMode) {
+          measureFromClick(e.latlng);
+        }
+      });
+    }
+
+    // 2. CREACIÓN DE MARCADORES CON SIMBOLOGÍA DIFERENCIADA
+    function createCustomMarkerIcon(tipo, isSelected = false) {
+      const cfg = TYPE_SYMBOLS[tipo];
+      if (!cfg) {
+        console.warn(`Simbología cartográfica no definida para tipo: "${tipo}".`);
+        return null;
+      }
+      const size = isSelected ? 48 : 38;
+      const iconFontSize = isSelected ? 24 : 19;
+
+      return L.divIcon({
+        className: 'custom-gis-pin',
+        html: `
+          <div style="
+            width: ${size}px;
+            height: ${size}px;
+            background: ${cfg.color};
+            border-radius: 50%;
+            border: ${isSelected ? '3.5px solid #ffffff' : '2.5px solid rgba(255,255,255,0.85)'};
+            box-shadow: 0 4px 12px rgba(0,0,0,0.6)${isSelected ? ', 0 0 0 4px ' + cfg.color : ''};
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: ${iconFontSize}px;
+            color: #ffffff;
+            cursor: pointer;
+            transition: transform 0.2s;
+          ">
+            ${cfg.icon}
+          </div>
+        `,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        popupAnchor: [0, -Math.round(size / 2) - 4]
+      });
+    }
+
+    function loadMarkers() {
+      SCHOOLS_GEOJSON.features.forEach(feature => {
+        const p = feature.properties;
+        const tipo = getEntityAdminType(p);
+        if (!tipo) {
+          console.error(`Omitiendo marcador para [${p.id}]: tipo administrativo inválido.`);
+          return;
+        }
+
+        const coords = [p.latitud, p.longitud];
+        const icon = createCustomMarkerIcon(tipo, false);
+        if (!icon) {
+          console.error(`No se pudo crear icono cartográfico para [${p.id}].`);
+          return;
+        }
+
+        const marker = L.marker(coords, {
+          icon: icon,
+          title: p.nombre
+        });
+
+        // Popup con información cartográfica estructurada
+        marker.bindPopup(`
+          <div class="popup-title">${p.nombre}</div>
+          <div class="popup-row"><b>ID:</b> ${p.id}</div>
+          <div class="popup-row"><b>Dependencia:</b> ${p.categoria}</div>
+          <div class="popup-row"><b>Niveles:</b> ${p.niveles}</div>
+          <div class="popup-row"><b>Turnos:</b> ${p.turnos}</div>
+          <div class="popup-row"><b>Dirección:</b> ${p.direccion} (${p.barrio_zona || p.barrio || "Área Urbana"})</div>
+          <div class="popup-row"><b>Coordenadas:</b> ${p.latitud.toFixed(6)}, ${p.longitud.toFixed(6)}</div>
+          <div class="popup-row"><b>Fuente:</b> OSM Node #${p.osm_id}</div>
+        `);
+
+        marker.on('click', () => {
+          selectEntity(p.id, false);
+        });
+
+        // Guardar referencia en el objeto del feature
+        feature._marker = marker;
+        if (markersLayerGroup[tipo]) {
+          markersLayerGroup[tipo].addLayer(marker);
+        } else {
+          console.error(`Grupo de capas no existe para tipo "${tipo}".`);
+        }
+      });
+    }
+
+    // 3. RENDERIZADO DE LA LISTA LATERAL
+    function renderEntitiesList() {
+      const container = document.getElementById('entities-container');
+      container.innerHTML = '';
+      const searchText = document.getElementById('search-box').value.toLowerCase();
+
+      const filtered = SCHOOLS_GEOJSON.features.filter(f => {
+        const p = f.properties;
+        const tipo = getEntityAdminType(p);
+        const matchFilter = (activeTypeFilter === 'all' || tipo === activeTypeFilter);
+        const matchSearch = (!searchText ||
+          p.nombre.toLowerCase().includes(searchText) ||
+          p.direccion.toLowerCase().includes(searchText) ||
+          p.id.toLowerCase().includes(searchText)
+        );
+        return matchFilter && matchSearch;
+      });
+
+      filtered.forEach(f => {
+        const p = f.properties;
+        const tipo = getEntityAdminType(p);
+        const isSelected = (p.id === selectedEntityId);
+        const tagClass = (tipo === 'fiscal') ? 'tag-fiscal' : (tipo === 'convenio') ? 'tag-convenio' : (tipo === 'privado') ? 'tag-privado' : 'tag-unknown';
+
+        const item = document.createElement('div');
+        item.className = `entity-item ${isSelected ? 'selected' : ''}`;
+        item.id = `item-${p.id}`;
+        item.innerHTML = `
+          <div class="entity-item-header">
+            <span class="entity-item-title">${p.nombre}</span>
+            <span class="entity-item-id">${p.id}</span>
+          </div>
+          <div class="entity-item-street">📍 ${p.direccion}</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:5px;">
+            <span class="entity-item-tag ${tagClass}">${p.categoria}</span>
+            <span style="font-size:14px; color:#34d399; font-weight:700; background:rgba(52,211,153,0.12); padding:3px 8px; border-radius:6px; border:1px solid rgba(52,211,153,0.35);">OSM #${p.osm_id}</span>
+          </div>
+        `;
+
+        item.addEventListener('click', () => {
+          selectEntity(p.id, true);
+        });
+
+        container.appendChild(item);
+      });
+    }
+
+    // 4. RENDERIZADO DE LA TABLA DE ATRIBUTOS
+    function renderAttributeTable() {
+      const tbody = document.getElementById('table-gis-body');
+      tbody.innerHTML = '';
+
+      SCHOOLS_GEOJSON.features.forEach(f => {
+        const p = f.properties;
+        const tr = document.createElement('tr');
+        tr.id = `row-${p.id}`;
+        if (p.id === selectedEntityId) tr.classList.add('selected');
+
+        tr.innerHTML = `
+          <td style="font-family:monospace; color:#60a5fa;">${p.id}</td>
+          <td><b>${p.nombre}</b></td>
+          <td>${p.categoria}</td>
+          <td>${p.direccion}</td>
+          <td style="font-family:monospace; font-size:14px; font-weight:700; color:#34d399;">${p.osm_id}</td>
+        `;
+
+        tr.addEventListener('click', () => {
+          selectEntity(p.id, true);
+          switchRightTab('tab-inspector');
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 5. SELECCIÓN DE ENTIDAD (MAPA + LISTA + INSPECTOR)
+    function selectEntity(id, panMap = true) {
+      const feature = SCHOOLS_GEOJSON.features.find(f => f.properties.id === id);
+      if (!feature) {
+        console.error(`Entidad no encontrada con id: ${id}`);
+        return;
+      }
+
+      const p = feature.properties;
+      const tipo = getEntityAdminType(p);
+      if (!tipo) {
+        console.error(`No se puede seleccionar entidad [${id}]: tipo administrativo inválido.`);
+        return;
+      }
+
+      selectedEntityId = id;
+
+      // Actualizar marcadores visuales (resaltar el seleccionado y restaurar los demás)
+      SCHOOLS_GEOJSON.features.forEach(f => {
+        if (f._marker) {
+          const fTipo = getEntityAdminType(f.properties);
+          if (fTipo) {
+            const icon = createCustomMarkerIcon(fTipo, f.properties.id === id);
+            if (icon) f._marker.setIcon(icon);
+          }
+        }
+      });
+
+      // Localizar su marcador real y verificar si pertenece a una capa activa
+      const marker = feature._marker;
+      if (!marker) {
+        console.warn(`La entidad [${id}] no posee un marcador Leaflet asociado.`);
+      } else {
+        // Confirmar que el marcador pertenece a una capa activa en el mapa
+        const layerGroup = markersLayerGroup[tipo];
+        if (layerGroup && !map.hasLayer(layerGroup)) {
+          // Si la capa temática estaba desactivada por filtro o checkbox, reactivarla
+          map.addLayer(layerGroup);
+          const chk = document.getElementById(`chk-layer-${tipo}`);
+          if (chk) chk.checked = true;
+        }
+
+        // Centrar mapa si es necesario y abrir popup
+        if (panMap) {
+          map.setView([p.latitud, p.longitud], 16, { animate: true });
+        }
+        marker.openPopup();
+      }
+
+      // Actualizar tarjeta en Inspector (panel derecho FICHA)
+      displayInspectorCard(p);
+
+      // Sincronizar pestaña activa del panel derecho hacia la FICHA
+      switchRightTab('tab-inspector');
+
+      // Resaltar tarjeta en lista lateral
+      document.querySelectorAll('.entity-item').forEach(el => el.classList.remove('selected'));
+      const activeItem = document.getElementById(`item-${id}`);
+      if (activeItem) {
+        activeItem.classList.add('selected');
+        activeItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      // Resaltar en tabla de atributos
+      document.querySelectorAll('.table-gis tr').forEach(el => el.classList.remove('selected'));
+      const activeRow = document.getElementById(`row-${id}`);
+      if (activeRow) activeRow.classList.add('selected');
+    }
+
+    function displayInspectorCard(p) {
+      const tipo = getEntityAdminType(p);
+      if (!tipo) {
+        console.error(`No se puede mostrar ficha para [${p.id}]: tipo administrativo inválido.`);
+        return;
+      }
+
+      const symbolCfg = TYPE_SYMBOLS[tipo];
+      if (!symbolCfg) {
+        console.error(`Símbolo cartográfico no encontrado para tipo "${tipo}".`);
+        return;
+      }
+
+      const tagClass = (tipo === 'fiscal') ? 'tag-fiscal' : (tipo === 'convenio') ? 'tag-convenio' : 'tag-privado';
+
+      document.getElementById('inspector-content').innerHTML = `
+        <div class="card-info" style="border-left:5px solid ${symbolCfg.color};">
+          <h4>🏫 ${p.nombre}</h4>
+          <div class="row-attr">
+            <span class="label-attr">Identificador:</span>
+            <span class="value-attr" style="font-family:monospace; font-weight:800; font-size:15px; color:#60a5fa;">${p.id}</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Nombre en OSM:</span>
+            <span class="value-attr" style="font-style:italic; color:#cbd5e1; font-weight:600;">"${p.nombre_osm || p.nombre}"</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Dependencia:</span>
+            <span class="value-attr">
+              <span class="entity-item-tag ${tagClass}">${p.categoria}</span>
+              <span style="font-size:14px; color:#f59e0b; font-weight:600; display:block; margin-top:4px;">⚠️ Atributo provisional (sujeto a homologación RUE)</span>
+            </span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Niveles:</span>
+            <span class="value-attr">${p.niveles} <span style="font-size:14px; color:#94a3b8;">(Provisional)</span></span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Turnos:</span>
+            <span class="value-attr">${p.turnos} <span style="font-size:14px; color:#94a3b8;">(Provisional)</span></span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Dirección Vial:</span>
+            <span class="value-attr" style="font-weight:600;">${p.direccion}</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Fuente Vial:</span>
+            <span class="value-attr" style="font-size:14px; color:#94a3b8;">Red vial y nomenclatura consultadas en OpenStreetMap</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Barrio / Sector:</span>
+            <span class="value-attr">${p.barrio_zona || p.barrio || 'Área Urbana'}</span>
+          </div>
+        </div>
+
+        <div class="card-info">
+          <h4>📍 Datos Geográficos y Georreferenciación</h4>
+          <div class="row-attr">
+            <span class="label-attr">Latitud:</span>
+            <span class="value-attr coord">${p.latitud.toFixed(7)}° S</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Longitud:</span>
+            <span class="value-attr coord">${p.longitud.toFixed(7)}° O</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Datum:</span>
+            <span class="value-attr" style="font-weight:700;">WGS84 (EPSG:4326)</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Resolución:</span>
+            <span class="value-attr" style="color:#93c5fd; font-size:14px; line-height:1.45;">7 decimales (resolución de almacenamiento WGS84; exactitud posicional submétrica no garantizada)</span>
+          </div>
+        </div>
+
+        <div class="card-info">
+          <h4>🔍 Trazabilidad y Verificación</h4>
+          <div class="row-attr">
+            <span class="label-attr">Fuente Primaria:</span>
+            <span class="value-attr">OpenStreetMap Node</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">OSM Node ID:</span>
+            <span class="value-attr" style="font-family:monospace; font-weight:800; font-size:14.5px; color:#facc15;">#${p.osm_id}</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Estado Espacial:</span>
+            <span class="value-attr" style="color:#34d399; font-weight:800;">✅ Confirmado en OSM</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Fecha Verif.:</span>
+            <span class="value-attr">10/11/2026</span>
+          </div>
+          <div class="row-attr">
+            <span class="label-attr">Observaciones:</span>
+            <span class="value-attr" style="font-size:14px; color:#cbd5e1; line-height:1.5;">${p.observaciones || 'Nodo cartográfico activo verificado en OpenStreetMap.'}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // 6. FILTRADO Y BÚSQUEDA
+    function applyTypeFilter(tipo, btn) {
+      activeTypeFilter = tipo;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      // Actualizar visibilidad de marcadores
+      Object.keys(markersLayerGroup).forEach(groupKey => {
+        if (tipo === 'all' || groupKey === tipo) {
+          if (!map.hasLayer(markersLayerGroup[groupKey])) {
+            map.addLayer(markersLayerGroup[groupKey]);
+          }
+        } else {
+          if (map.hasLayer(markersLayerGroup[groupKey])) {
+            map.removeLayer(markersLayerGroup[groupKey]);
+          }
+        }
+      });
+
+      renderEntitiesList();
+    }
+
+    function filterEntities() {
+      renderEntitiesList();
+    }
+
+    function toggleLayerGroup(tipo, isVisible) {
+      if (isVisible) {
+        if (!map.hasLayer(markersLayerGroup[tipo])) map.addLayer(markersLayerGroup[tipo]);
+      } else {
+        if (map.hasLayer(markersLayerGroup[tipo])) map.removeLayer(markersLayerGroup[tipo]);
+      }
+    }
+
+    // 7. MANEJO DE PESTAÑAS DEL SIDEBAR DERECHO
+    function switchRightTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach((btn, index) => {
+        const ids = ['tab-inspector', 'tab-analysis', 'tab-table'];
+        btn.classList.toggle('active', ids[index] === tabId);
+      });
+      document.querySelectorAll('.tab-pane').forEach(pane => {
+        pane.classList.toggle('active', pane.id === tabId);
+      });
+    }
+
+    // ========================================================================
+    // ANÁLISIS ESPACIALES REALES CON TURF.JS
+    // ========================================================================
+
+    function showBanner(text) {
+      const b = document.getElementById('analysis-banner');
+      b.textContent = text;
+      b.style.display = 'flex';
+    }
+    function hideBanner() {
+      document.getElementById('analysis-banner').style.display = 'none';
+    }
+
+    // OPERACIÓN 1: ENCONTRAR UNIDAD EDUCATIVA MÁS CERCANA AL CENTRO DEL MAPA
+    function runNearestAnalysis() {
+      showBanner('Calculando escuela más cercana al centro del visor...');
+      analysisLayerGroup.clearLayers();
+
+      const center = map.getCenter();
+      const targetPoint = turf.point([center.lng, center.lat]);
+
+      const pointsCollection = turf.featureCollection(
+        SCHOOLS_GEOJSON.features.map(f => turf.point(
+          [f.properties.longitud, f.properties.latitud],
+          { id: f.properties.id, nombre: f.properties.nombre, categoria: f.properties.categoria }
+        ))
+      );
+
+      const nearest = turf.nearestPoint(targetPoint, pointsCollection);
+      const distanceMeters = turf.distance(targetPoint, nearest, { units: 'meters' });
+      const nearestSchool = nearest.properties;
+
+      // Dibujar marcador del punto central
+      const centerMarker = L.circleMarker([center.lat, center.lng], {
+        radius: 8,
+        color: '#facc15',
+        fillColor: '#facc15',
+        fillOpacity: 0.8
+      }).bindPopup('<b>Punto de Referencia (Centro del Visor)</b>').addTo(analysisLayerGroup);
+
+      // Trazar línea geodésica de conexión
+      const line = L.polyline([
+        [center.lat, center.lng],
+        [nearest.geometry.coordinates[1], nearest.geometry.coordinates[0]]
+      ], {
+        color: '#facc15',
+        weight: 3,
+        dashArray: '6,6',
+        opacity: 0.9
+      }).addTo(analysisLayerGroup);
+
+      // Mostrar resultados en la caja de análisis
+      const box = document.getElementById('analysis-results');
+      box.className = 'analysis-result-box visible';
+      box.innerHTML = `
+        <h5 style="color:#facc15; font-size:17px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+          <span>📍</span> <span>Escuela Más Cercana (Turf.js)</span>
+        </h5>
+        <div style="font-size:15px; margin-bottom:6px;"><b>Centro de Referencia:</b> Lat ${center.lat.toFixed(5)}, Lon ${center.lng.toFixed(5)}</div>
+        <div style="font-size:15.5px; margin-top:6px;"><b>Establecimiento Más Próximo:</b> <span style="color:#93c5fd; font-weight:800;">${nearestSchool.nombre}</span></div>
+        <div style="font-size:15px;"><b>Dependencia:</b> ${nearestSchool.categoria} (ID: ${nearestSchool.id})</div>
+        <div style="font-size:17px; color:#34d399; font-weight:800; margin-top:10px; padding:8px 12px; background:rgba(52,211,153,0.12); border-radius:8px; border:1px solid rgba(52,211,153,0.3);">
+          Distancia en línea recta: ${distanceMeters.toFixed(1)} metros
+        </div>
+        <div style="font-size:14.5px; color:#cbd5e1; margin-top:8px; line-height:1.5;">
+          <b>Tiempo teórico referencial:</b> ~${(distanceMeters/80).toFixed(1)} min (estimación matemática referencial a velocidad asumida de 4,8 km/h en línea recta; no considera red vial ni obstáculos)
+        </div>
+        <div style="font-size:14px; color:#94a3b8; margin-top:8px; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">
+          Algoritmo: turf.nearestPoint() con métrica geodésica WGS84
+        </div>
+      `;
+
+      selectEntity(nearestSchool.id, false);
+      setTimeout(hideBanner, 400);
+    }
+
+    // OPERACIÓN 2: MEDICIÓN INTERACTIVA DESDE UN CLIC
+    function toggleClickMeasurement() {
+      clickMeasureMode = !clickMeasureMode;
+      const btn = document.getElementById('btn-click-measure');
+      btn.classList.toggle('active', clickMeasureMode);
+
+      if (clickMeasureMode) {
+        showBanner('🎯 Haz clic en cualquier lugar del mapa para medir la escuela más cercana');
+      } else {
+        hideBanner();
+      }
+    }
+
+    function measureFromClick(latlng) {
+      showBanner(`Calculando distancia desde clic (${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)})...`);
+      analysisLayerGroup.clearLayers();
+
+      const clickPoint = turf.point([latlng.lng, latlng.lat]);
+      const pointsCollection = turf.featureCollection(
+        SCHOOLS_GEOJSON.features.map(f => turf.point(
+          [f.properties.longitud, f.properties.latitud],
+          { id: f.properties.id, nombre: f.properties.nombre, categoria: f.properties.categoria }
+        ))
+      );
+
+      const nearest = turf.nearestPoint(clickPoint, pointsCollection);
+      const dist = turf.distance(clickPoint, nearest, { units: 'meters' });
+
+      // Marcador del clic
+      L.marker([latlng.lat, latlng.lng], {
+        icon: L.divIcon({
+          html: '<div style="background:#ef4444; width:14px; height:14px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 8px rgba(0,0,0,0.7);"></div>',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        })
+      }).bindPopup(`<b>Punto de Consulta</b><br>Lat: ${latlng.lat.toFixed(5)}<br>Lon: ${latlng.lng.toFixed(5)}`).addTo(analysisLayerGroup);
+
+      // Línea
+      L.polyline([
+        [latlng.lat, latlng.lng],
+        [nearest.geometry.coordinates[1], nearest.geometry.coordinates[0]]
+      ], {
+        color: '#ef4444',
+        weight: 3,
+        dashArray: '5,5',
+        opacity: 0.95
+      }).addTo(analysisLayerGroup);
+
+      const box = document.getElementById('analysis-results');
+      box.className = 'analysis-result-box visible';
+      box.innerHTML = `
+        <h5 style="color:#f87171; font-size:17px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+          <span>🎯</span> <span>Consulta Interactiva de Proximidad</span>
+        </h5>
+        <div style="font-size:15px; margin-bottom:6px;"><b>Punto de Clic:</b> Lat ${latlng.lat.toFixed(5)}, Lon ${latlng.lng.toFixed(5)}</div>
+        <div style="font-size:15.5px; margin-top:6px;"><b>Colegio Más Cercano:</b> <span style="color:#93c5fd; font-weight:800;">${nearest.properties.nombre}</span></div>
+        <div style="font-size:17px; color:#34d399; font-weight:800; margin-top:10px; padding:8px 12px; background:rgba(52,211,153,0.12); border-radius:8px; border:1px solid rgba(52,211,153,0.3);">
+          Distancia en línea recta: ${dist.toFixed(1)} metros
+        </div>
+        <div style="font-size:14.5px; color:#cbd5e1; margin-top:8px; line-height:1.5;">
+          <b>Tiempo teórico referencial:</b> ~${(dist/80).toFixed(1)} min (estimación matemática teórica a velocidad asumida de 4,8 km/h en línea recta; no constituye una ruta peatonal por calles ni considera obstáculos físicos)
+        </div>
+        <div style="font-size:14px; color:#94a3b8; margin-top:8px; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">
+          Cálculo en aproximación esférica vía turf.distance() (Fórmula de Haversine)
+        </div>
+      `;
+
+      selectEntity(nearest.properties.id, false);
+      setTimeout(hideBanner, 500);
+    }
+
+    // OPERACIÓN 3: GENERACIÓN DE BUFFERS DE COBERTURA PEATONAL (300m y 500m)
+    function toggleBufferLayer(radiusMeters, isChecked) {
+      const group = (radiusMeters === 300) ? buffers300Group : buffers500Group;
+
+      if (isChecked) {
+        group.clearLayers();
+        const kmRadius = radiusMeters / 1000;
+        const color = (radiusMeters === 300) ? '#3b82f6' : '#10b981';
+
+        SCHOOLS_GEOJSON.features.forEach(f => {
+          const pt = turf.point([f.properties.longitud, f.properties.latitud]);
+          const buffered = turf.buffer(pt, kmRadius, { units: 'kilometers' });
+          const coords = buffered.geometry.coordinates[0].map(c => [c[1], c[0]]);
+
+          const poly = L.polygon(coords, {
+            color: color,
+            weight: 1.5,
+            dashArray: '4,4',
+            fillColor: color,
+            fillOpacity: (radiusMeters === 300) ? 0.12 : 0.08
+          });
+
+          poly.bindTooltip(`Radio de Influencia: ${radiusMeters} m (${f.properties.nombre})`, { sticky: true });
+          group.addLayer(poly);
+        });
+
+        if (!map.hasLayer(group)) map.addLayer(group);
+      } else {
+        if (map.hasLayer(group)) map.removeLayer(group);
+      }
+    }
+
+    function runBufferAnalysis() {
+      const chk300 = document.getElementById('chk-layer-buffer300');
+      const chk500 = document.getElementById('chk-layer-buffer500');
+
+      const nextState = !chk300.checked;
+      chk300.checked = nextState;
+      chk500.checked = nextState;
+
+      toggleBufferLayer(300, nextState);
+      toggleBufferLayer(500, nextState);
+
+      const box = document.getElementById('analysis-results');
+      box.className = 'analysis-result-box visible';
+      box.innerHTML = `
+        <h5 style="color:#60a5fa; font-size:17px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+          <span>🔵</span> <span>Áreas de Influencia Geométrica (Turf.js)</span>
+        </h5>
+        <div style="font-size:15px; margin-bottom:6px;"><b>Radio 300 m (Azul):</b> Área de influencia geométrica en línea recta (~4 min teóricos a 4,8 km/h).</div>
+        <div style="font-size:15px; margin-bottom:8px;"><b>Radio 500 m (Verde):</b> Área de influencia geométrica en línea recta (~7 min teóricos a 4,8 km/h).</div>
+        <div style="margin-top:10px; padding:12px 14px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.35); border-radius:8px; color:#bfdbfe; font-size:14.5px; line-height:1.55;">
+          <b>Interpretación Cartográfica:</b> La distancia entre dos coordenadas se calcula mediante la fórmula de Haversine implementada por Turf.js, que estima la distancia de gran círculo sobre una aproximación esférica de la Tierra. Este cálculo no representa un recorrido por calles ni un cálculo geodésico elipsoidal de alta precisión. Los buffers representan áreas de proximidad radial geométrica referenciales.
+        </div>
+        <div style="font-size:14px; color:#94a3b8; margin-top:8px;">Función: turf.buffer() proyectado sobre EPSG:4326</div>
+      `;
+    }
+
+    // OPERACIÓN 4: MATRIZ DE DISTANCIAS INTERESCOLARES
+    function runDistanceMatrix() {
+      showBanner('Calculando matriz de distancias geodésicas...');
+      analysisLayerGroup.clearLayers();
+
+      // Referencia central: U.E. Martín Cárdenas (EDU-001)
+      const refSchool = SCHOOLS_GEOJSON.features[0];
+      const pRef = turf.point([refSchool.properties.longitud, refSchool.properties.latitud]);
+
+      let htmlRows = '';
+      SCHOOLS_GEOJSON.features.forEach(f => {
+        if (f.properties.id === refSchool.properties.id) return;
+
+        const pDest = turf.point([f.properties.longitud, f.properties.latitud]);
+        const distM = turf.distance(pRef, pDest, { units: 'meters' });
+
+        htmlRows += `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:6px; font-size:15px;">
+            <span style="color:#e2e8f0; font-weight:600;">${f.properties.nombre}</span>
+            <b style="color:#38bdf8; font-family:monospace; font-size:15px; background:rgba(56,189,248,0.12); padding:3px 10px; border-radius:6px;">${distM.toFixed(0)} m</b>
+          </div>
+        `;
+
+        // Trazar línea de interconexión
+        L.polyline([
+          [refSchool.properties.latitud, refSchool.properties.longitud],
+          [f.properties.latitud, f.properties.longitud]
+        ], {
+          color: '#38bdf8',
+          weight: 1.5,
+          opacity: 0.5,
+          dashArray: '3,3'
+        }).addTo(analysisLayerGroup);
+      });
+
+      const box = document.getElementById('analysis-results');
+      box.className = 'analysis-result-box visible';
+      box.innerHTML = `
+        <h5 style="color:#38bdf8; font-size:17px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+          <span>📏</span> <span>Matriz de Distancias en Línea Recta</span>
+        </h5>
+        <div style="font-size:14.5px; color:#cbd5e1; margin-bottom:12px;">
+          Distancias ortodrómicas en línea recta calculadas desde <b>${refSchool.properties.nombre}</b>:
+        </div>
+        ${htmlRows}
+        <div style="font-size:14px; color:#94a3b8; margin-top:10px; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">
+          Algoritmo: Fórmula del semiverseno (haversine) vía turf.distance() en metros
+        </div>
+      `;
+
+      setTimeout(hideBanner, 400);
+    }
+
+    // OPERACIÓN 5: DISTRIBUCIÓN ESPACIAL, CENTROIDE Y BOUNDING BOX
+    function runSpatialDistribution() {
+      showBanner('Calculando centroide y extensión espacial...');
+      analysisLayerGroup.clearLayers();
+
+      const pointsCollection = turf.featureCollection(
+        SCHOOLS_GEOJSON.features.map(f => turf.point([f.properties.longitud, f.properties.latitud]))
+      );
+
+      const centroid = turf.centroid(pointsCollection);
+      const bbox = turf.bbox(pointsCollection); // [minX, minY, maxX, maxY]
+
+      const cLat = centroid.geometry.coordinates[1];
+      const cLon = centroid.geometry.coordinates[0];
+
+      // Marcador del centroide
+      L.circleMarker([cLat, cLon], {
+        radius: 10,
+        color: '#facc15',
+        fillColor: '#facc15',
+        fillOpacity: 0.85,
+        weight: 3
+      }).bindPopup(`
+        <b>⭐ Centroide Geográfico Escolar</b><br>
+        Lat: ${cLat.toFixed(7)}° S<br>
+        Lon: ${cLon.toFixed(7)}° O<br>
+        <small>Centro geométrico medio exacto de las 8 unidades educativas</small>
+      `).addTo(analysisLayerGroup);
+
+      // Polígono del Bounding Box Envolvente
+      const bboxBounds = [[bbox[1], bbox[0]], [bbox[3], bbox[2]]];
+      L.rectangle(bboxBounds, {
+        color: '#facc15',
+        weight: 2,
+        fillColor: '#facc15',
+        fillOpacity: 0.05,
+        dashArray: '6,6'
+      }).bindTooltip('Bounding Box Envolvente del Equipamiento Escolar', { sticky: true }).addTo(analysisLayerGroup);
+
+      // Calcular distancia máxima entre extremos
+      const pSur = turf.point([SCHOOLS_GEOJSON.features[1].properties.longitud, SCHOOLS_GEOJSON.features[1].properties.latitud]); // Simón Bolívar I
+      const pNorte = turf.point([SCHOOLS_GEOJSON.features[3].properties.longitud, SCHOOLS_GEOJSON.features[3].properties.latitud]); // César Banzer
+      const maxExt = turf.distance(pSur, pNorte, { units: 'meters' });
+
+      const box = document.getElementById('analysis-results');
+      box.className = 'analysis-result-box visible';
+      box.innerHTML = `
+        <h5 style="color:#facc15; font-size:17px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+          <span>📊</span> <span>Distribución Espacial y Centroide</span>
+        </h5>
+        <div style="font-size:15px;"><b>Centroide Medio Exacto:</b> Lat ${cLat.toFixed(7)}° S, Lon ${cLon.toFixed(7)}° O</div>
+        <div style="margin-top:8px; font-size:15px;"><b>Envolvente Bounding Box (BBOX):</b></div>
+        <div style="font-family:monospace; font-size:14px; color:#cbd5e1; margin-top:6px; background:rgba(0,0,0,0.35); padding:10px 12px; border-radius:6px; line-height:1.55;">
+          Norte: ${bbox[3].toFixed(7)}° S | Sur: ${bbox[1].toFixed(7)}° S<br>
+          Este: ${bbox[2].toFixed(7)}° O | Oeste: ${bbox[0].toFixed(7)}° O
+        </div>
+        <div style="margin-top:10px; color:#34d399; font-weight:800; font-size:16px; padding:8px 12px; background:rgba(52,211,153,0.12); border-radius:8px; border:1px solid rgba(52,211,153,0.3);">
+          Distancia en línea recta entre extremos: ${maxExt.toFixed(1)} metros
+        </div>
+        <div style="font-size:14px; color:#cbd5e1; margin-top:6px;">
+          Entre U.E. César Banzer (Norte) y Colegio Simón Bolívar I (Sur)
+        </div>
+        <div style="font-size:14px; color:#94a3b8; margin-top:8px; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">
+          Cálculos: turf.centroid() y turf.bbox() sobre WGS84
+        </div>
+      `;
+
+      map.flyTo([cLat, cLon], 15, { animate: true });
+      setTimeout(hideBanner, 400);
+    }
+
+    function setupEventListeners() {
+      // Ajuste dinámico de dimensiones cartográficas al redimensionar ventana
+      window.addEventListener('resize', () => {
+        if (map && typeof map.invalidateSize === 'function') {
+          map.invalidateSize();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+# ==============================================================================
+# .gitignore — SIG Equipamiento Educativo Urbano de Villa Yapacaní
+# Fase 2A: Preparación Controlada para Repositorio Público en GitHub
+# ==============================================================================
+
+# 1. Copias de seguridad históricas e intermedias (conservadas en disco local)
+backup_*/
+*.bak
+*.backup
+
+# 2. Material histórico descartado y evidencias de pruebas automatizadas
+legacy/
+docs/evidence_visual_r2/
+docs/evidence_selection_r4/
+evidencias/
+
+# 3. Scripts de parches previos, capturas automatizadas y herramientas auxiliares
+scripts/apply_*.py
+scripts/update_*.py
+scripts/capture_*.py
+scripts/generate_*.py
+scripts/move_legacy.py
+scripts/search_terms.py
+scripts/test_overpass_mirrors.py
+scripts/find_schools.py
+scripts/verify_osm.py
+scripts/verify_all_exclusions.py
+scripts/run_browser_integration_tests.py
+scripts/audit_*.py
+scripts/inspect_scripts_detail.py
+scripts/check_*.py
+scripts/test_*.html
+scripts/temp_*.html
+scripts/temp_*.py
+
+# 4. Cachés y temporales de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# 5. Temporales de Sistema Operativo
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+# Linux
+*~
+.fuse_hidden*
+.directory
+
+# 6. Entornos y Temporales de Editores / IDEs
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+
+# 7. Logs y Perfiles Temporales de Navegación/Pruebas
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+EdgeVerifyProfile/
+EdgeTestProfile/
+EdgeVisualTestProfile/
+EdgeAdditionalEvidence/
