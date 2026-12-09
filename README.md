@@ -19,7 +19,7 @@ A diferencia de un mapa estático convencional, el sistema implementa un entorno
 En estricto cumplimiento del principio de **veracidad cartográfica y no-simulación**:
 - **0% de datos inventados:** No se inventaron establecimientos, nombres de vías ni coordenadas.
 - **Trazabilidad a OpenStreetMap:** Cada una de las 8 entidades cuenta con su identificador de nodo en OpenStreetMap (`osm_id`), denominación registrada en OSM y coordenadas geográficas.
-- **Diferenciación de atributos:** Se separan los datos espaciales confirmados en OSM de los atributos administrativos (dependencia fiscal/convenio/privada, turnos y niveles), los cuales tienen carácter provisional a la espera de corroboración formal con el RUE distrital.
+- **Diferenciación de atributos:** Se separan los datos espaciales confirmados en OSM de los atributos administrativos (dependencia fiscal/convenio/privada, turnos y niveles), los cuales tienen carácter provisional a la espera de verificación oficial en el SIE del Ministerio de Educación y la Dirección Distrital de Educación.
 - **Red vial y nomenclatura:** Consultadas en OpenStreetMap. No se emplean catastros municipales inexistentes o no disponibles.
 - **Delimitación urbana:** Todas las coordenadas se ubican dentro del casco urbano consolidado de Villa Yapacaní. Se descartaron puntos de municipios aledaños (como el Colegio Santa Cruz en San Carlos).
 - **Temática unificada y especializada:** Enfoque exclusivo en equipamiento educativo urbano.
@@ -41,7 +41,7 @@ En estricto cumplimiento del principio de **veracidad cartográfica y no-simulac
 | **EDU-007** | U.E. Colegio Jesús Nazareno | U.E. Colegio Jesus Nazareno | Convenio* | Calle Libertad | -17.4015653 | -63.8813082 | node/4376827454 | ✅ Confirmado |
 | **EDU-008** | U.E. 25 de Mayo | U.E. 25 de Mayo | Fiscal* | Calle Villarroel | -17.4055125 | -63.8763545 | node/4376827456 | ✅ Confirmado |
 
-*\* Dependencia administrativa provisional atribuida según denominación local, sujeta a corroboración oficial con el Registro de Unidades Educativas (RUE).*
+*\* Dependencia administrativa provisional atribuida según denominación local, sujeta a verificación oficial en el Sistema de Información Educativa (SIE) del Ministerio de Educación y la Dirección Distrital de Educación de Yapacaní.*
 
 ---
 
