@@ -1684,16 +1684,16 @@
     function renderEntitiesList() {
       const container = document.getElementById('entities-container');
       container.innerHTML = '';
-      const searchText = document.getElementById('search-box').value.toLowerCase();
+      const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); const searchText = norm(document.getElementById('search-box').value);
 
       const filtered = SCHOOLS_GEOJSON.features.filter(f => {
         const p = f.properties;
         const tipo = getEntityAdminType(p);
         const matchFilter = (activeTypeFilter === 'all' || tipo === activeTypeFilter);
         const matchSearch = (!searchText ||
-          p.nombre.toLowerCase().includes(searchText) ||
-          p.direccion.toLowerCase().includes(searchText) ||
-          p.id.toLowerCase().includes(searchText)
+          norm(p.nombre).includes(searchText) ||
+          norm(p.direccion).includes(searchText) ||
+          norm(p.id).includes(searchText)
         );
         return matchFilter && matchSearch;
       });
