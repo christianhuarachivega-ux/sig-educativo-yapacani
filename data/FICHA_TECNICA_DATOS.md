@@ -25,7 +25,7 @@ En estricto cumplimiento del principio de **veracidad, exactitud y no simulació
 3. **Pertenencia al área urbana:** Se contrastó la ubicación de cada coordenada dentro del área urbana consolidada de Villa Yapacaní. Todas las unidades educativas caen dentro de la malla urbana.
 4. **Diferenciación estricta de atributos:**
    - **Atributos confirmados en OSM:** Existencia del nodo, identificador unívoco (`osm_id`), denominación registrada en la etiqueta `name`, y coordenadas geográficas.
-   - **Atributos provisionales (sujetos a corroboración distrital/RUE):** Tipo de administración/dependencia (fiscal, privada, de convenio), niveles educativos atendidos y turnos de funcionamiento. No se atribuye a OpenStreetMap información que sus nodos no contienen.
+   - **Atributos provisionales (sujetos a verificación oficial en el SIE / Dirección Distrital de Educación):** Tipo de administración/dependencia (fiscal, privada, de convenio), niveles educativos atendidos y turnos de funcionamiento. No se atribuye a OpenStreetMap información que sus nodos no contienen.
 5. **Reconocimiento explícito de incertidumbre:** No se asume una cifra universal de error posicional ni se asegura exactitud submétrica sin un levantamiento geodésico de campo con GNSS diferencial. La cantidad de decimales (7 decimales) responde exclusivamente a la resolución de almacenamiento del formato GeoJSON.
 
 ---
@@ -36,14 +36,14 @@ En estricto cumplimiento del principio de **veracidad, exactitud y no simulació
 
 | ID | Nombre en Sistema | Nombre Registrado en OSM | Dependencia Administrativa | Niveles Educativos | Turnos | Dirección Vial (Red OSM) | Latitud (°S) | Longitud (°O) | OSM Node ID | Estado Espacial | Estado Atributos |
 |---|---|---|---|---|---|---|---|---|---|:---:|:---:|
-| **EDU-001** | U.E. Martín Cárdenas | U.E. Martin Cardenas | Fiscal | Primaria / Secundaria | Mañana / Tarde | Calle Héroes del Chaco | -17.4066276 | -63.8845063 | node/4376828403 | ✅ Confirmado OSM | Provisional (RUE) |
-| **EDU-002** | Colegio Simón Bolívar I | Colegio Simon Bolivar I | Fiscal | Secundaria | Tarde | Av. Circunvalación | -17.4129310 | -63.8820375 | node/12817910267 | ✅ Confirmado OSM | Provisional (RUE) |
-| **EDU-003** | U.E. Simón Bolívar | U.E. Simon Bolivar | Fiscal | Primaria | Mañana | Calle Suipacha | -17.4060437 | -63.8843468 | node/4376827457 | ✅ Confirmado OSM | Provisional (RUE) |
-| **EDU-004** | U.E. César Banzer Aliaga | UE Cesar Banzer Aliaga | Fiscal | Primaria / Secundaria | Mañana / Tarde | Calle Salamanca | -17.3999602 | -63.8813011 | node/4376827455 | ✅ Confirmado OSM | Provisional (RUE) |
-| **EDU-005** | U.E. Cristo Rey y CEA Yapacaní | U.E CRISTO REY Y CEA YAPACANI | Convenio | Primaria / Sec. / CEA | Mañana / Tarde / Noche | Calle Jordán | -17.4101666 | -63.8864185 | node/12817910247 | ✅ Confirmado OSM | Provisional (RUE) |
-| **EDU-006** | Colegio Adventista | Colegio Adventista | Privada | Inicial / Prim. / Sec. | Mañana | Calle Franz Tamayo | -17.4050986 | -63.8856066 | node/12817910201 | ✅ Confirmado OSM | Provisional (RUE) |
-| **EDU-007** | U.E. Colegio Jesús Nazareno | U.E. Colegio Jesus Nazareno | Convenio | Primaria / Secundaria | Mañana / Tarde | Calle Libertad | -17.4015653 | -63.8813082 | node/4376827454 | ✅ Confirmado OSM | Provisional (RUE) |
-| **EDU-008** | U.E. 25 de Mayo | U.E. 25 de Mayo | Fiscal | Primaria / Secundaria | Mañana / Tarde | Calle Villarroel | -17.4055125 | -63.8763545 | node/4376827456 | ✅ Confirmado OSM | Provisional (RUE) |
+| **EDU-001** | U.E. Martín Cárdenas | U.E. Martin Cardenas | Fiscal | Primaria / Secundaria | Mañana / Tarde | Calle Héroes del Chaco | -17.4066276 | -63.8845063 | node/4376828403 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
+| **EDU-002** | Colegio Simón Bolívar I | Colegio Simon Bolivar I | Fiscal | Secundaria | Tarde | Av. Circunvalación | -17.4129310 | -63.8820375 | node/12817910267 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
+| **EDU-003** | U.E. Simón Bolívar | U.E. Simon Bolivar | Fiscal | Primaria | Mañana | Calle Suipacha | -17.4060437 | -63.8843468 | node/4376827457 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
+| **EDU-004** | U.E. César Banzer Aliaga | UE Cesar Banzer Aliaga | Fiscal | Primaria / Secundaria | Mañana / Tarde | Calle Salamanca | -17.3999602 | -63.8813011 | node/4376827455 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
+| **EDU-005** | U.E. Cristo Rey y CEA Yapacaní | U.E CRISTO REY Y CEA YAPACANI | Convenio | Primaria / Sec. / CEA | Mañana / Tarde / Noche | Calle Jordán | -17.4101666 | -63.8864185 | node/12817910247 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
+| **EDU-006** | Colegio Adventista | Colegio Adventista | Privada | Inicial / Prim. / Sec. | Mañana | Calle Franz Tamayo | -17.4050986 | -63.8856066 | node/12817910201 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
+| **EDU-007** | U.E. Colegio Jesús Nazareno | U.E. Colegio Jesus Nazareno | Convenio | Primaria / Secundaria | Mañana / Tarde | Calle Libertad | -17.4015653 | -63.8813082 | node/4376827454 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
+| **EDU-008** | U.E. 25 de Mayo | U.E. 25 de Mayo | Fiscal | Primaria / Secundaria | Mañana / Tarde | Calle Villarroel | -17.4055125 | -63.8763545 | node/4376827456 | ✅ Confirmado OSM | Provisional (verificar en SIE) |
 
 ### Observaciones de Análisis Espacial Individual:
 - **EDU-001 (U.E. Martín Cárdenas):** Situada sobre Calle Héroes del Chaco. Dista **67,1 metros en línea recta** del nodo EDU-003 (U.E. Simón Bolívar). La relación física o predial exacta entre ambos requiere relevamiento de campo.
